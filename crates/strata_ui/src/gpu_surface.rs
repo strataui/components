@@ -22,6 +22,7 @@ pub fn GpuSurface(
 ) -> View {
     let _w = width.unwrap_or(400.0);
     let _h = height.unwrap_or(300.0);
+    let _ = on_render;
     let custom = class.unwrap_or("");
 
     rsx! {

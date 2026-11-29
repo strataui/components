@@ -19,6 +19,7 @@
 
 pub mod buttons;
 pub mod canvas;
+pub mod color_picker;
 pub mod composite;
 pub mod data_display;
 pub mod feedback;
@@ -35,6 +36,7 @@ pub mod title_bar;
 pub mod prelude {
     pub use super::buttons::*;
     pub use super::canvas::*;
+    pub use super::color_picker::*;
     pub use super::composite::*;
     pub use super::data_display::*;
     pub use super::feedback::*;

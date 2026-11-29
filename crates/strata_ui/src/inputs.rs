@@ -151,6 +151,7 @@ pub fn NumberInput(
     disabled: Option<bool>,
     class: Option<&'static str>,
 ) -> View {
+    let _ = (disabled, class);
     let s = step.unwrap_or(1);
     let mi = min.unwrap_or(i64::MIN);
     let ma = max.unwrap_or(i64::MAX);
@@ -281,6 +282,7 @@ pub fn Checkbox(
     disabled: Option<bool>,
     class: Option<&'static str>,
 ) -> View {
+    let _ = class;
     let is_checked = checked.get();
     let is_dis = disabled.unwrap_or(false);
     let chk = checked.clone();
@@ -612,6 +614,7 @@ pub fn Slider(
     disabled: Option<bool>,
     class: Option<&'static str>,
 ) -> View {
+    let _ = disabled;
     let val = value.get();
     let pct = ((val - min) / (max - min)).clamp(0.0, 1.0) * 100.0;
     let custom = class.unwrap_or("");
@@ -635,6 +638,7 @@ pub fn Slider(
 /// Multi-digit OTP / 2FA PinInput boxes.
 #[component]
 pub fn PinInput(length: usize, value: Signal<String>, disabled: Option<bool>) -> View {
+    let _ = disabled;
     let len = length.max(1);
     let val = value.get();
 

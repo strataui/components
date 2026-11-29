@@ -661,8 +661,8 @@ fn ReducerIdentityTester(
 fn use_reducer_preserves_dispatch_identity_and_uses_latest_reducer_closure() {
     reset_component_hooks();
 
-    let dispatches: Rc<std::cell::RefCell<Vec<Rc<dyn Fn(i32)>>>> =
-        Rc::new(std::cell::RefCell::new(Vec::new()));
+    type DispatchList = Rc<std::cell::RefCell<Vec<Rc<dyn Fn(i32)>>>>;
+    let dispatches: DispatchList = Rc::new(std::cell::RefCell::new(Vec::new()));
     let state_out = Rc::new(Cell::new(0));
 
     let _ = with_root_component_scope(|| {

@@ -26,13 +26,13 @@ pub fn Scrollbar(
     let ori = orientation.unwrap_or_default();
     let ratio = scroll_ratio.unwrap_or(0.0).clamp(0.0, 1.0);
     let t_ratio = thumb_ratio.unwrap_or(0.2).clamp(0.05, 1.0);
-    let alpha = opacity.unwrap_or(1.0).clamp(0.0, 1.0);
+    let _alpha = opacity.unwrap_or(1.0).clamp(0.0, 1.0);
     let custom = class.unwrap_or("");
 
     match ori {
         ScrollbarOrientation::Vertical => {
-            let thumb_pct = t_ratio * 100.0;
-            let travel_pct = (1.0 - t_ratio) * ratio * 100.0;
+            let _thumb_pct = t_ratio * 100.0;
+            let _travel_pct = (1.0 - t_ratio) * ratio * 100.0;
             rsx! {
                 <div class={format!("absolute right-1 top-1 bottom-1 w-2 rounded-full pointer-events-none transition-opacity duration-200 {}", custom)}>
                     <div class={format!("w-full rounded-full bg-neutral-600/60 hover:bg-neutral-500/80 transition-colors pointer-events-auto cursor-pointer")} />
