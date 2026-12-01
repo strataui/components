@@ -995,9 +995,9 @@ fn test_responsive_canvas2d_on_paint_and_split_pane_resize() {
     };
 
     let (w0, h0, c0) = find_canvas_cmd(&rt).expect("Expected initial DrawCanvas2D command");
-    assert!((w0 - 598.0).abs() < 0.5 && (h0 - 398.0).abs() < 0.5);
+    assert!((w0 - 600.0).abs() < 0.5 && (h0 - 400.0).abs() < 0.5);
     assert_eq!(c0, Color::rgb(56, 189, 248));
-    assert_eq!(painted_bounds.borrow().last().copied(), Some((598.0, 398.0)));
+    assert_eq!(painted_bounds.borrow().last().copied(), Some((600.0, 400.0)));
 
     // 2. Omitted fixed dimensions + window resize updates post-layout paint bounds
     assert!(rt.step_event(&PlatformEvent::WindowResized {
@@ -1014,14 +1014,14 @@ fn test_responsive_canvas2d_on_paint_and_split_pane_resize() {
         rect_resized.height
     );
     let (w1, h1, _) = find_canvas_cmd(&rt).expect("Expected DrawCanvas2D after resize");
-    assert!((w1 - 318.0).abs() < 0.5 && (h1 - 298.0).abs() < 0.5);
+    assert!((w1 - 320.0).abs() < 0.5 && (h1 - 300.0).abs() < 0.5);
 
     // 3. Changing reactive sidebar width & accent color dynamically resizes and repaints
     sidebar_width.set(120.0);
     accent_color.set(Color::rgb(250, 204, 21));
     rt.update_view(strata_dom::with_root_component_scope(&view));
     let (w2, h2, c2) = find_canvas_cmd(&rt).expect("Expected DrawCanvas2D after split resize");
-    assert!((w2 - 398.0).abs() < 0.5 && (h2 - 298.0).abs() < 0.5);
+    assert!((w2 - 400.0).abs() < 0.5 && (h2 - 300.0).abs() < 0.5);
     assert_eq!(c2, Color::rgb(250, 204, 21));
 }
 

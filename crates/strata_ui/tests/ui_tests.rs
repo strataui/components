@@ -519,9 +519,17 @@ fn test_hybrid_3d_and_gpu_surface_components() {
     // 3. GpuSurface Component
     let gpu_surface = GpuSurface(Some(640.0), Some(480.0), Some("rounded-2xl"), None);
     match &gpu_surface.root {
-        NodeBlueprint::Element { tag, classes, .. } => {
-            assert_eq!(*tag, Tag::Div);
-            assert!(classes.iter().any(|c| c.contains("bg-neutral-950")));
+        NodeBlueprint::Element {
+            tag,
+            classes,
+            attributes,
+            ..
+        } => {
+            assert_eq!(*tag, Tag::Canvas);
+            assert!(classes.iter().any(|c| c.contains("rounded-2xl")));
+            assert!(attributes
+                .iter()
+                .any(|a| matches!(a, strata_dom::Attribute::Property { key, .. } if key == "data-strata-gpu-surface")));
         }
         _ => panic!("Expected Element"),
     }

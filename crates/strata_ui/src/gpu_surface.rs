@@ -2,11 +2,12 @@
 
 #![allow(non_snake_case)]
 
-use strata_dom::View;
-use strata_macro::{component, rsx};
+use std::sync::Arc;
+use strata_dom::{Attribute, ClassList, NodeBlueprint, Tag, View};
+use strata_macro::component;
 pub use strata_render::custom_shader::{
-    CustomShaderPipeline, FaceCullMode, GpuRenderCallback, GpuRenderContext, PrimitiveTopology,
-    WgslShaderSource, WGSL_COMPUTE_TELEMETRY_SHADER, WGSL_PBR_3D_SHADER,
+    CustomShaderPipeline, FaceCullMode, GpuRenderCallback, GpuRenderContext, GpuSurfaceCallback,
+    PrimitiveTopology, WgslShaderSource, WGSL_COMPUTE_TELEMETRY_SHADER, WGSL_PBR_3D_SHADER,
 };
 
 /// Declarative Low-Level GPU Escape Hatch Component.
@@ -20,14 +21,32 @@ pub fn GpuSurface(
     class: Option<&'static str>,
     on_render: Option<GpuRenderCallback>,
 ) -> View {
-    let _w = width.unwrap_or(400.0);
-    let _h = height.unwrap_or(300.0);
-    let _ = on_render;
-    let custom = class.unwrap_or("");
-
-    rsx! {
-        <div class={format!("relative overflow-hidden bg-neutral-950 rounded-xl border border-neutral-800/80 {}", custom)}>
-            <div class="absolute inset-0 pointer-events-auto" />
-        </div>
+    let mut style = String::new();
+    if let Some(w) = width {
+        style.push_str(&format!("width: {}px; ", w.max(0.0)));
     }
+    if let Some(h) = height {
+        style.push_str(&format!("height: {}px; ", h.max(0.0)));
+    }
+    let mut class_tokens: Vec<String> = vec!["relative".to_string(), "overflow-hidden".to_string()];
+    if let Some(custom) = class {
+        class_tokens.extend(custom.split_whitespace().map(|s| s.to_string()));
+    }
+
+    let mut attrs = Vec::with_capacity(4);
+    attrs.push(Attribute::property("data-strata-gpu-surface", "true"));
+    if !style.is_empty() {
+        attrs.push(Attribute::property("style", style.trim()));
+    }
+    if let Some(cb) = on_render {
+        let payload: Arc<dyn std::any::Any + Send + Sync> = Arc::new(GpuSurfaceCallback::new(cb));
+        attrs.push(Attribute::scene_payload_arc(payload));
+    }
+
+    View::new(NodeBlueprint::element(
+        Tag::Canvas,
+        ClassList::from(class_tokens),
+        attrs,
+        Vec::new(),
+    ))
 }

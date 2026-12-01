@@ -233,3 +233,86 @@ fn test_scene_viewport_on_camera_change_pointer_and_wheel_interaction() {
     let (_theta_after_zoom, _phi_after_zoom, radius_after_zoom) = observed.borrow()[1];
     assert!((radius_after_zoom - 20.0).abs() > 0.1);
 }
+
+#[test]
+fn test_canvas2d_is_unstyled_transparent_by_default_and_resolves_css_vars() {
+    let view = rsx! {
+        <div style="--plot-accent: #22d3ee; background-color: #102030;">
+            <Canvas2D
+                width={120.0}
+                height={80.0}
+                on_paint={|ctx: &mut Canvas2DContext, w: f32, h: f32| {
+                    assert!(ctx.set_fill_style_str("var(--plot-accent, #ff0000)"));
+                    ctx.fill_rect(10.0, 10.0, w - 20.0, h - 20.0);
+                }}
+            />
+        </div>
+    };
+
+    // Inspect Canvas2D blueprint classes: unstyled/transparent by default
+    if let NodeBlueprint::Element { children, .. } = &view.root {
+        if let NodeBlueprint::Element { classes, .. } = &children[0] {
+            assert!(classes.iter().any(|c| c == "relative"));
+            assert!(classes.iter().any(|c| c == "overflow-hidden"));
+            assert!(
+                !classes
+                    .iter()
+                    .any(|c| c.contains("bg-neutral-950") || c.contains("rounded-xl") || c == "border"),
+                "Canvas2D must not inject hardcoded opaque card classes, got {:?}",
+                classes
+            );
+        } else {
+            panic!("Expected Canvas2D Element");
+        }
+    } else {
+        panic!("Expected wrapper div Element");
+    }
+
+    let runtime = AppRuntime::new(view, 120.0, 80.0, 1.0);
+    let mut fb = FrameBuffer::new(120, 80);
+    fb.execute_display_list(&runtime.display_list);
+
+    // Corner outside Canvas2D fill_rect shows parent #102030 (proving Canvas2D background is transparent!)
+    assert_eq!(fb.get_pixel(2, 2), Color::rgba(0x10, 0x20, 0x30, 255));
+    // Center inside Canvas2D fill_rect resolved var(--plot-accent) -> #22d3ee
+    assert_eq!(fb.get_pixel(60, 40), Color::rgba(0x22, 0xd3, 0xee, 255));
+}
+
+#[test]
+fn test_gpu_surface_on_render_emits_draw_gpu_surface_and_invokes_callback() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use strata_ui::gpu_surface::{GpuRenderCallback, GpuSurface};
+
+    let invocations = Arc::new(AtomicU32::new(0));
+    let observed_dims = Arc::new(std::sync::Mutex::new((0u32, 0u32)));
+    let inv_clone = Arc::clone(&invocations);
+    let dims_clone = Arc::clone(&observed_dims);
+
+    let on_render: GpuRenderCallback = Arc::new(move |ctx| {
+        inv_clone.fetch_add(1, Ordering::SeqCst);
+        *dims_clone.lock().unwrap() = (
+            ctx.viewport_bounds.width.round() as u32,
+            ctx.viewport_bounds.height.round() as u32,
+        );
+    });
+
+    let view = GpuSurface(Some(320.0), Some(240.0), None, Some(on_render));
+    let runtime = AppRuntime::new(view, 400.0, 300.0, 1.0);
+
+    let has_gpu_surface_cmd = runtime
+        .display_list
+        .commands
+        .iter()
+        .any(|cmd| matches!(cmd, DrawCommand::DrawGpuSurface { bounds, .. } if (bounds.width - 320.0).abs() < 1.0 && (bounds.height - 240.0).abs() < 1.0));
+    assert!(
+        has_gpu_surface_cmd,
+        "<GpuSurface on_render> must emit DrawCommand::DrawGpuSurface with resolved layout bounds"
+    );
+
+    let mut fb = FrameBuffer::new(400, 300);
+    fb.execute_display_list(&runtime.display_list);
+
+    assert_eq!(invocations.load(Ordering::SeqCst), 1);
+    assert_eq!(*observed_dims.lock().unwrap(), (320, 240));
+}
+

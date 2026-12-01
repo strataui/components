@@ -339,17 +339,7 @@ impl Canvas2DBuilder {
             }
             attrs.extend(self.events);
 
-            let mut class_vec: Vec<String> = [
-                "relative",
-                "overflow-hidden",
-                "bg-neutral-950",
-                "rounded-xl",
-                "border",
-                "border-neutral-800/80",
-            ]
-            .into_iter()
-            .map(str::to_string)
-            .collect();
+            let mut class_vec: Vec<String> = vec!["relative".to_string(), "overflow-hidden".to_string()];
             class_vec.extend(self.class_tokens);
 
             View::new(NodeBlueprint::element(
