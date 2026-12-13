@@ -715,12 +715,7 @@ fn use_reducer_preserves_dispatch_identity_and_uses_latest_reducer_closure() {
 // ---------------------------------------------------------------------------
 
 #[component]
-fn MemoDepsComponent(
-    a: i32,
-    b: i32,
-    runs: Rc<Cell<usize>>,
-    value_out: Rc<Cell<i32>>,
-) -> View {
+fn MemoDepsComponent(a: i32, b: i32, runs: Rc<Cell<usize>>, value_out: Rc<Cell<i32>>) -> View {
     let computed = use_memo_with_deps((a, b), |&(x, y)| {
         runs.set(runs.get() + 1);
         x * 100 + y
@@ -795,7 +790,8 @@ fn error_boundary_lazily_catches_direct_jsx_children_without_render_prop() {
 
     let rt = AppRuntime::new(view, 300.0, 100.0, 1.0);
     assert!(
-        rt.find_by_text("caught:lazy-child-boom:node-pin-42").is_some(),
+        rt.find_by_text("caught:lazy-child-boom:node-pin-42")
+            .is_some(),
         "expected ErrorBoundary direct children to be lowered lazily and catch panic"
     );
 }
@@ -982,22 +978,29 @@ fn test_responsive_canvas2d_on_paint_and_split_pane_resize() {
     );
 
     let find_canvas_cmd = |runtime: &AppRuntime| -> Option<(f32, f32, Color)> {
-        runtime.display_list.commands().iter().find_map(|c| match c {
-            DrawCommand::DrawCanvas2D { bounds, commands } => {
-                let fill = commands.iter().find_map(|cc| match cc {
-                    CanvasCommand::FillRect { color, .. } => Some(*color),
-                    _ => None,
-                })?;
-                Some((bounds.width, bounds.height, fill))
-            }
-            _ => None,
-        })
+        runtime
+            .display_list
+            .commands()
+            .iter()
+            .find_map(|c| match c {
+                DrawCommand::DrawCanvas2D { bounds, commands } => {
+                    let fill = commands.iter().find_map(|cc| match cc {
+                        CanvasCommand::FillRect { color, .. } => Some(*color),
+                        _ => None,
+                    })?;
+                    Some((bounds.width, bounds.height, fill))
+                }
+                _ => None,
+            })
     };
 
     let (w0, h0, c0) = find_canvas_cmd(&rt).expect("Expected initial DrawCanvas2D command");
     assert!((w0 - 600.0).abs() < 0.5 && (h0 - 400.0).abs() < 0.5);
     assert_eq!(c0, Color::rgb(56, 189, 248));
-    assert_eq!(painted_bounds.borrow().last().copied(), Some((600.0, 400.0)));
+    assert_eq!(
+        painted_bounds.borrow().last().copied(),
+        Some((600.0, 400.0))
+    );
 
     // 2. Omitted fixed dimensions + window resize updates post-layout paint bounds
     assert!(rt.step_event(&PlatformEvent::WindowResized {
@@ -1060,7 +1063,11 @@ fn E2ePanelShell(
     let sf = shortcut_flag.clone();
     use_shortcut("Ctrl+Shift+M", move || sf.set(!sf.get()));
 
-    let active_cls = if shortcut_flag.get() { "active" } else { "idle" };
+    let active_cls = if shortcut_flag.get() {
+        "active"
+    } else {
+        "idle"
+    };
     if let Some(cb) = onclick {
         rsx! {
             <div class="flex flex-col">
@@ -1448,9 +1455,13 @@ fn test_w3c_bubbling_and_stop_propagation_for_pointer_and_mouse_down_move_up() {
     assert!(rt.dispatch_pointer_up(s_box.x + 25.0, s_box.y + 20.0));
     assert_eq!(
         trace.borrow().as_slice(),
-        &["cap-pd", "canvas-md", "cap-pm", "canvas-mm", "cap-pu", "canvas-mu"]
+        &[
+            "cap-pd",
+            "canvas-md",
+            "cap-pm",
+            "canvas-mm",
+            "cap-pu",
+            "canvas-mu"
+        ]
     );
 }
-
-
-

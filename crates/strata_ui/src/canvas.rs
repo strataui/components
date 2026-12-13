@@ -287,10 +287,8 @@ impl Canvas2DBuilder {
 
     pub fn build(self) -> View {
         let render = move || {
-            let _scope = strata_dom::ComponentScopeGuard::enter(concat!(
-                module_path!(),
-                "::Canvas2D"
-            ));
+            let _scope =
+                strata_dom::ComponentScopeGuard::enter(concat!(module_path!(), "::Canvas2D"));
             let is_responsive = self.responsive || (self.width.is_none() && self.height.is_none());
 
             let mut attrs = Vec::with_capacity(7 + self.events.len());
@@ -339,7 +337,8 @@ impl Canvas2DBuilder {
             }
             attrs.extend(self.events);
 
-            let mut class_vec: Vec<String> = vec!["relative".to_string(), "overflow-hidden".to_string()];
+            let mut class_vec: Vec<String> =
+                vec!["relative".to_string(), "overflow-hidden".to_string()];
             class_vec.extend(self.class_tokens);
 
             View::new(NodeBlueprint::element(

@@ -14,7 +14,10 @@ use strata_ui::color_picker::{
 
 #[test]
 fn test_hex_and_hsva_roundtrip_math() {
-    assert_eq!(parse_hex_color("#f0a"), Some(RgbaColor::new(255, 0, 170, 1.0)));
+    assert_eq!(
+        parse_hex_color("#f0a"),
+        Some(RgbaColor::new(255, 0, 170, 1.0))
+    );
     assert_eq!(
         parse_hex_color("#f0a8"),
         Some(RgbaColor::new(255, 0, 170, 0x88 as f32 / 255.0))
@@ -29,11 +32,17 @@ fn test_hex_and_hsva_roundtrip_math() {
     );
     assert_eq!(parse_hex_color("not-a-color"), None);
 
-    for hex in ["#ff0000", "#00ff00", "#0000ff", "#6366f1", "#14b8a6", "#ffffff", "#000000"] {
+    for hex in [
+        "#ff0000", "#00ff00", "#0000ff", "#6366f1", "#14b8a6", "#ffffff", "#000000",
+    ] {
         let rgb = parse_hex_color(hex).unwrap();
         let hsv = rgba_to_hsva(rgb);
         let back = hsva_to_rgba(hsv);
-        assert_eq!(format_hex_color(back, false), hex, "roundtrip failed for {hex}");
+        assert_eq!(
+            format_hex_color(back, false),
+            hex,
+            "roundtrip failed for {hex}"
+        );
     }
 
     let pure_cyan = HsvaColor {
@@ -80,7 +89,12 @@ fn test_color_picker_inline_sv_hue_alpha_and_preset_interactions() {
     let find_bounds = |rt: &AppRuntime, id_or_attr: &str, by_id: bool| -> (f32, f32, f32, f32) {
         let mut stack = vec![(&rt.root_blueprint, &rt.layout_root)];
         while let Some((bp, ln)) = stack.pop() {
-            if let strata_dom::NodeBlueprint::Element { attributes, children, .. } = bp {
+            if let strata_dom::NodeBlueprint::Element {
+                attributes,
+                children,
+                ..
+            } = bp
+            {
                 let matched = attributes.iter().any(|a| match a {
                     strata_dom::Attribute::Property { key, value } => {
                         if by_id {
@@ -220,7 +234,12 @@ fn test_color_picker_popover_mode_toggles_portal_panel() {
     let has_panel = |bp: &strata_dom::NodeBlueprint| -> bool {
         let mut stack = vec![bp];
         while let Some(node) = stack.pop() {
-            if let strata_dom::NodeBlueprint::Element { attributes, children, .. } = node {
+            if let strata_dom::NodeBlueprint::Element {
+                attributes,
+                children,
+                ..
+            } = node
+            {
                 if attributes.iter().any(|a| {
                     matches!(
                         a,
@@ -240,7 +259,10 @@ fn test_color_picker_popover_mode_toggles_portal_panel() {
 
     let mut rt = AppRuntime::new(build(), 400.0, 400.0, 1.0);
     rt.tick_frame();
-    assert!(!has_panel(&rt.root_blueprint), "popover should start closed");
+    assert!(
+        !has_panel(&rt.root_blueprint),
+        "popover should start closed"
+    );
 
     // Click the trigger button to open the popover portal.
     rt.step_event(&PlatformEvent::MouseDown {

@@ -363,5 +363,3 @@ fn select_wide_anchor_stretches_listbox_and_aligns_overlay_scrollbar() {
         );
     }
 }
-
-

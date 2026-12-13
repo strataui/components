@@ -76,10 +76,8 @@ fn test_scene_viewport_programmatic_scene_textures_and_hud_stacking_order() {
 
     let quad_geom = Geometry3D::CustomTextured {
         vertices: vec![
-            -10.0, -10.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0,
-            10.0, -10.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0,
-            10.0, 10.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0,
-            -10.0, 10.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+            -10.0, -10.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 10.0, -10.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0,
+            10.0, 10.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, -10.0, 10.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
         ],
         indices: vec![0, 1, 2, 0, 2, 3],
     };
@@ -187,7 +185,10 @@ fn test_scene_viewport_programmatic_scene_textures_and_hud_stacking_order() {
     assert!(hud_px[0] > hud_px[1] && hud_px[0] > hud_px[2] && hud_px[0] > 40);
 
     let portal_px = pixel_at(&fb, 370, 160);
-    assert_eq!([portal_px[0], portal_px[1], portal_px[2]], [0x20, 0xff, 0x60]);
+    assert_eq!(
+        [portal_px[0], portal_px[1], portal_px[2]],
+        [0x20, 0xff, 0x60]
+    );
 }
 
 #[test]
@@ -255,9 +256,9 @@ fn test_canvas2d_is_unstyled_transparent_by_default_and_resolves_css_vars() {
             assert!(classes.iter().any(|c| c == "relative"));
             assert!(classes.iter().any(|c| c == "overflow-hidden"));
             assert!(
-                !classes
-                    .iter()
-                    .any(|c| c.contains("bg-neutral-950") || c.contains("rounded-xl") || c == "border"),
+                !classes.iter().any(|c| c.contains("bg-neutral-950")
+                    || c.contains("rounded-xl")
+                    || c == "border"),
                 "Canvas2D must not inject hardcoded opaque card classes, got {:?}",
                 classes
             );
@@ -315,4 +316,3 @@ fn test_gpu_surface_on_render_emits_draw_gpu_surface_and_invokes_callback() {
     assert_eq!(invocations.load(Ordering::SeqCst), 1);
     assert_eq!(*observed_dims.lock().unwrap(), (320, 240));
 }
-

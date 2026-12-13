@@ -177,7 +177,10 @@ pub fn parse_hex_color(input: &str) -> Option<RgbaColor> {
 pub fn format_hex_color(color: RgbaColor, include_alpha: bool) -> String {
     if include_alpha {
         let a_byte = (color.a.clamp(0.0, 1.0) * 255.0).round() as u8;
-        format!("#{:02x}{:02x}{:02x}{:02x}", color.r, color.g, color.b, a_byte)
+        format!(
+            "#{:02x}{:02x}{:02x}{:02x}",
+            color.r, color.g, color.b, a_byte
+        )
     } else {
         format!("#{:02x}{:02x}{:02x}", color.r, color.g, color.b)
     }
@@ -355,7 +358,13 @@ pub fn ColorPicker(
             let mut next = hsva_sig.get();
             next.s = s;
             next.v = v;
-            commit_color(next, &hsva_sig, value.as_ref(), on_change.as_ref(), include_alpha);
+            commit_color(
+                next,
+                &hsva_sig,
+                value.as_ref(),
+                on_change.as_ref(),
+                include_alpha,
+            );
         }
     };
     let update_sv_down = update_sv.clone();
@@ -369,7 +378,13 @@ pub fn ColorPicker(
             let t = (e.offset_x as f32 / sv_w).clamp(0.0, 1.0);
             let mut next = hsva_sig.get();
             next.h = (t * 360.0).min(359.99);
-            commit_color(next, &hsva_sig, value.as_ref(), on_change.as_ref(), include_alpha);
+            commit_color(
+                next,
+                &hsva_sig,
+                value.as_ref(),
+                on_change.as_ref(),
+                include_alpha,
+            );
         }
     };
     let update_hue_down = update_hue.clone();
@@ -383,7 +398,13 @@ pub fn ColorPicker(
             let t = (e.offset_x as f32 / sv_w).clamp(0.0, 1.0);
             let mut next = hsva_sig.get();
             next.a = t;
-            commit_color(next, &hsva_sig, value.as_ref(), on_change.as_ref(), include_alpha);
+            commit_color(
+                next,
+                &hsva_sig,
+                value.as_ref(),
+                on_change.as_ref(),
+                include_alpha,
+            );
         }
     };
     let update_alpha_down = update_alpha.clone();

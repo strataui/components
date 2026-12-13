@@ -59,6 +59,7 @@ pub fn TitleBar(
                         <div class="flex items-center space-x-1 ml-2">
                             <button
                                 data-app-region="no-drag"
+                                data-portal-passthrough="true"
                                 data-window-action="minimize"
                                 class="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-700/60 text-neutral-400 hover:text-neutral-200 transition-colors cursor-pointer"
                                 onclick={min_cb}
@@ -69,6 +70,7 @@ pub fn TitleBar(
                             </button>
                             <button
                                 data-app-region="no-drag"
+                                data-portal-passthrough="true"
                                 data-window-action="maximize"
                                 class="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-700/60 text-neutral-400 hover:text-neutral-200 transition-colors cursor-pointer"
                                 onclick={max_cb}
@@ -79,6 +81,7 @@ pub fn TitleBar(
                             </button>
                             <button
                                 data-app-region="no-drag"
+                                data-portal-passthrough="true"
                                 data-window-action="close"
                                 class="w-7 h-7 flex items-center justify-center rounded hover:bg-red-600/80 text-neutral-400 hover:text-white transition-colors cursor-pointer"
                                 onclick={close_cb}

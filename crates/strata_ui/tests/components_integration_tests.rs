@@ -259,7 +259,9 @@ fn test_inline_code_stays_inline_and_w_full_button_keeps_sibling_in_card() {
     let mut rt = AppRuntime::new(view, 320.0, 240.0, 1.0);
     rt.tick_frame();
 
-    let para_box = rt.query_element_rect("copilot-para").expect("copilot-para rect");
+    let para_box = rt
+        .query_element_rect("copilot-para")
+        .expect("copilot-para rect");
     let para_node = &rt.layout_root.children[0];
     assert!(
         !para_node.line_boxes.is_empty(),
@@ -319,7 +321,9 @@ fn test_flex1_min_w0_inline_span_wraps_against_shrink0_button_and_in_grid_cards(
     let mut rt = AppRuntime::new(view, 360.0, 480.0, 1.0);
     rt.tick_frame();
 
-    let row_box = rt.query_element_rect("action-row").expect("action-row rect");
+    let row_box = rt
+        .query_element_rect("action-row")
+        .expect("action-row rect");
     let wrap_box = rt.query_element_rect("text-wrap").expect("text-wrap rect");
     let span_box = rt.query_element_rect("long-span").expect("long-span rect");
     let btn_box = rt.layout_root.children[0].children[1].geometry.border_box;
@@ -343,8 +347,12 @@ fn test_flex1_min_w0_inline_span_wraps_against_shrink0_button_and_in_grid_cards(
         span_box
     );
 
-    let card1_box = rt.query_element_rect("hub-card-1").expect("hub-card-1 rect");
-    let card2_box = rt.query_element_rect("hub-card-2").expect("hub-card-2 rect");
+    let card1_box = rt
+        .query_element_rect("hub-card-1")
+        .expect("hub-card-1 rect");
+    let card2_box = rt
+        .query_element_rect("hub-card-2")
+        .expect("hub-card-2 rect");
     let lock_box = rt.query_element_rect("lock-desc").expect("lock-desc rect");
     assert!(
         lock_box.x + lock_box.width <= card1_box.x + card1_box.width + 0.5
