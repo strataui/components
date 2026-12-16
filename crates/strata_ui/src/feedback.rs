@@ -235,22 +235,181 @@ pub fn Drawer(
     }
 }
 
-/// Floating Tooltip appearing on hover or focus.
+/// Hover-delay, viewport-clamped Top-Layer Tooltip portal primitive.
+///
+/// Renders the trigger inline with zero layout shift and mounts a non-blocking Top-Layer
+/// `<Portal>` via [`strata_dom::create_tooltip_portal`] only while open.
+#[component]
+pub fn TooltipPortal(
+    content: Option<String>,
+    tooltip_content: Option<NodeBlueprint>,
+    children: Option<Vec<NodeBlueprint>>,
+    placement: Option<strata_dom::AnchorPlacement>,
+    delay_ms: Option<u64>,
+    hide_delay_ms: Option<u64>,
+    offset: Option<f32>,
+    disabled: Option<bool>,
+    class: Option<&'static str>,
+) -> View {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    let base_id = strata_dom::use_id();
+    let trigger_id = format!("strata-tooltip-trigger-{base_id}");
+    let tooltip_id = format!("strata-tooltip-content-{base_id}");
+
+    let is_open = strata_dom::use_persistent_signal(&format!("{trigger_id}:open"), || false);
+    let timer_slot = strata_dom::use_persistent_signal(&format!("{trigger_id}:timer"), || {
+        Rc::new(RefCell::new(None::<strata_dom::TimerId>))
+    });
+
+    let delay = delay_ms.unwrap_or(300);
+    let hide_delay = hide_delay_ms.unwrap_or(0);
+    let is_disabled = disabled.unwrap_or(false);
+    let anchor_placement = placement.unwrap_or(strata_dom::AnchorPlacement::Top);
+    let anchor_offset = offset.unwrap_or(6.0);
+
+    if is_disabled && is_open.get() {
+        if let Some(tid) = timer_slot.get().borrow_mut().take() {
+            strata_dom::cancel_timeout(tid);
+        }
+        is_open.set(false);
+    }
+
+    let make_show = |open_sig: Signal<bool>,
+                     slot_sig: Signal<Rc<RefCell<Option<strata_dom::TimerId>>>>| {
+        move |_: strata_dom::Event| {
+            let slot = slot_sig.get();
+            if let Some(tid) = slot.borrow_mut().take() {
+                strata_dom::cancel_timeout(tid);
+            }
+            if is_disabled {
+                return;
+            }
+            if delay == 0 {
+                open_sig.set(true);
+            } else {
+                let open_cb = open_sig.clone();
+                let slot_cb = Rc::clone(&slot);
+                let tid = strata_dom::schedule_timeout(Duration::from_millis(delay), move || {
+                    *slot_cb.borrow_mut() = None;
+                    open_cb.set(true);
+                });
+                *slot.borrow_mut() = Some(tid);
+            }
+        }
+    };
+
+    let make_hide = |open_sig: Signal<bool>,
+                     slot_sig: Signal<Rc<RefCell<Option<strata_dom::TimerId>>>>| {
+        move |_: strata_dom::Event| {
+            let slot = slot_sig.get();
+            if let Some(tid) = slot.borrow_mut().take() {
+                strata_dom::cancel_timeout(tid);
+            }
+            if hide_delay == 0 {
+                open_sig.set(false);
+            } else {
+                let open_cb = open_sig.clone();
+                let slot_cb = Rc::clone(&slot);
+                let tid =
+                    strata_dom::schedule_timeout(Duration::from_millis(hide_delay), move || {
+                        *slot_cb.borrow_mut() = None;
+                        open_cb.set(false);
+                    });
+                *slot.borrow_mut() = Some(tid);
+            }
+        }
+    };
+
+    let on_enter = make_show(is_open.clone(), timer_slot.clone());
+    let on_focus = make_show(is_open.clone(), timer_slot.clone());
+    let on_leave = make_hide(is_open.clone(), timer_slot.clone());
+    let on_blur = make_hide(is_open.clone(), timer_slot.clone());
+    let on_down = make_hide(is_open.clone(), timer_slot.clone());
+    let on_key = {
+        let open_sig = is_open.clone();
+        let slot_sig = timer_slot.clone();
+        move |e: strata_dom::Event| {
+            if e.key == "Escape" {
+                if let Some(tid) = slot_sig.get().borrow_mut().take() {
+                    strata_dom::cancel_timeout(tid);
+                }
+                open_sig.set(false);
+            }
+        }
+    };
+
+    let custom = class.unwrap_or("");
+    let currently_open = !is_disabled && is_open.get();
+    let portal_view = if currently_open {
+        let bubble_class = format!(
+            "flex items-center px-2.5 py-1 rounded-md bg-neutral-900 border border-neutral-700 text-xs font-medium text-neutral-100 shadow-lg pointer-events-none whitespace-nowrap {custom}"
+        );
+        let bubble = if let Some(custom_node) = tooltip_content {
+            rsx! { <div class={bubble_class}>{custom_node}</div> }
+        } else {
+            let text = content.unwrap_or_default();
+            rsx! { <div class={bubble_class}>{text}</div> }
+        };
+        Some(strata_dom::create_tooltip_portal(
+            trigger_id.clone(),
+            anchor_placement,
+            anchor_offset,
+            tooltip_id.clone(),
+            bubble,
+        ))
+    } else {
+        None
+    };
+
+    let described_by = if currently_open {
+        tooltip_id
+    } else {
+        String::new()
+    };
+
+    rsx! {
+        <div
+            id={trigger_id}
+            class="inline-flex"
+            aria-describedby={described_by}
+            onmouseenter={on_enter}
+            onmouseleave={on_leave}
+            onfocus={on_focus}
+            onblur={on_blur}
+            onmousedown={on_down}
+            onkeydown={on_key}
+        >
+            {children.unwrap_or_default()}
+            {if let Some(p) = portal_view {
+                p.root
+            } else {
+                NodeBlueprint::Fragment(vec![])
+            }}
+        </div>
+    }
+}
+
+/// Floating Tooltip appearing on hover or focus in a viewport-clamped Top-Layer portal.
 #[component]
 pub fn Tooltip(
     content: &'static str,
     children: Option<Vec<NodeBlueprint>>,
     class: Option<&'static str>,
 ) -> View {
-    let custom = class.unwrap_or("");
-    rsx! {
-        <div class="relative group inline-flex">
-            {children.unwrap_or_default()}
-            <div class={format!("absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:flex items-center px-2.5 py-1 rounded-md bg-neutral-800 border border-neutral-700 text-xs font-medium text-white shadow-lg pointer-events-none whitespace-nowrap z-50 {}", custom)}>
-                {content}
-            </div>
-        </div>
-    }
+    TooltipPortal(
+        Some(content.to_string()),
+        None,
+        children,
+        None,
+        None,
+        None,
+        None,
+        None,
+        class,
+    )
 }
 
 /// Alert banner style variants.
