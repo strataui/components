@@ -235,6 +235,65 @@ pub fn Drawer(
     }
 }
 
+type TooltipTimerSlot = std::rc::Rc<std::cell::RefCell<Option<strata_dom::TimerId>>>;
+
+fn cancel_tooltip_timer(slot: &TooltipTimerSlot) {
+    if let Some(tid) = slot.borrow_mut().take() {
+        strata_dom::cancel_timeout(tid);
+    }
+}
+
+fn make_tooltip_toggle(
+    open_sig: Signal<bool>,
+    slot_sig: Signal<TooltipTimerSlot>,
+    delay_ms: u64,
+    target_open: bool,
+    suppress_when_disabled: bool,
+) -> impl Fn(strata_dom::Event) {
+    use std::rc::Rc;
+    use std::time::Duration;
+
+    move |_: strata_dom::Event| {
+        let slot = slot_sig.get();
+        cancel_tooltip_timer(&slot);
+        if suppress_when_disabled {
+            return;
+        }
+        if delay_ms == 0 {
+            open_sig.set(target_open);
+        } else {
+            let open_cb = open_sig.clone();
+            let slot_cb = Rc::clone(&slot);
+            let tid = strata_dom::schedule_timeout(Duration::from_millis(delay_ms), move || {
+                *slot_cb.borrow_mut() = None;
+                open_cb.set(target_open);
+            });
+            *slot.borrow_mut() = Some(tid);
+        }
+    }
+}
+
+fn build_tooltip_portal(
+    trigger_id: String,
+    tooltip_id: String,
+    anchor_placement: strata_dom::AnchorPlacement,
+    anchor_offset: f32,
+    content: Option<String>,
+    tooltip_content: Option<NodeBlueprint>,
+    custom_class: &str,
+) -> View {
+    let bubble_class = format!(
+        "flex items-center px-2.5 py-1 rounded-md bg-neutral-900 border border-neutral-700 text-xs font-medium text-neutral-100 shadow-lg pointer-events-none whitespace-nowrap {custom_class}"
+    );
+    let bubble = if let Some(custom_node) = tooltip_content {
+        rsx! { <div class={bubble_class}>{custom_node}</div> }
+    } else {
+        let text = content.unwrap_or_default();
+        rsx! { <div class={bubble_class}>{text}</div> }
+    };
+    strata_dom::create_tooltip_portal(trigger_id, anchor_placement, anchor_offset, tooltip_id, bubble)
+}
+
 /// Hover-delay, viewport-clamped Top-Layer Tooltip portal primitive.
 ///
 /// Renders the trigger inline with zero layout shift and mounts a non-blocking Top-Layer
@@ -253,7 +312,6 @@ pub fn TooltipPortal(
 ) -> View {
     use std::cell::RefCell;
     use std::rc::Rc;
-    use std::time::Duration;
 
     let base_id = strata_dom::use_id();
     let trigger_id = format!("strata-tooltip-trigger-{base_id}");
@@ -271,71 +329,21 @@ pub fn TooltipPortal(
     let anchor_offset = offset.unwrap_or(6.0);
 
     if is_disabled && is_open.get() {
-        if let Some(tid) = timer_slot.get().borrow_mut().take() {
-            strata_dom::cancel_timeout(tid);
-        }
+        cancel_tooltip_timer(&timer_slot.get());
         is_open.set(false);
     }
 
-    let make_show = |open_sig: Signal<bool>,
-                     slot_sig: Signal<Rc<RefCell<Option<strata_dom::TimerId>>>>| {
-        move |_: strata_dom::Event| {
-            let slot = slot_sig.get();
-            if let Some(tid) = slot.borrow_mut().take() {
-                strata_dom::cancel_timeout(tid);
-            }
-            if is_disabled {
-                return;
-            }
-            if delay == 0 {
-                open_sig.set(true);
-            } else {
-                let open_cb = open_sig.clone();
-                let slot_cb = Rc::clone(&slot);
-                let tid = strata_dom::schedule_timeout(Duration::from_millis(delay), move || {
-                    *slot_cb.borrow_mut() = None;
-                    open_cb.set(true);
-                });
-                *slot.borrow_mut() = Some(tid);
-            }
-        }
-    };
-
-    let make_hide = |open_sig: Signal<bool>,
-                     slot_sig: Signal<Rc<RefCell<Option<strata_dom::TimerId>>>>| {
-        move |_: strata_dom::Event| {
-            let slot = slot_sig.get();
-            if let Some(tid) = slot.borrow_mut().take() {
-                strata_dom::cancel_timeout(tid);
-            }
-            if hide_delay == 0 {
-                open_sig.set(false);
-            } else {
-                let open_cb = open_sig.clone();
-                let slot_cb = Rc::clone(&slot);
-                let tid =
-                    strata_dom::schedule_timeout(Duration::from_millis(hide_delay), move || {
-                        *slot_cb.borrow_mut() = None;
-                        open_cb.set(false);
-                    });
-                *slot.borrow_mut() = Some(tid);
-            }
-        }
-    };
-
-    let on_enter = make_show(is_open.clone(), timer_slot.clone());
-    let on_focus = make_show(is_open.clone(), timer_slot.clone());
-    let on_leave = make_hide(is_open.clone(), timer_slot.clone());
-    let on_blur = make_hide(is_open.clone(), timer_slot.clone());
-    let on_down = make_hide(is_open.clone(), timer_slot.clone());
+    let on_enter = make_tooltip_toggle(is_open.clone(), timer_slot.clone(), delay, true, is_disabled);
+    let on_focus = make_tooltip_toggle(is_open.clone(), timer_slot.clone(), delay, true, is_disabled);
+    let on_leave = make_tooltip_toggle(is_open.clone(), timer_slot.clone(), hide_delay, false, false);
+    let on_blur = make_tooltip_toggle(is_open.clone(), timer_slot.clone(), hide_delay, false, false);
+    let on_down = make_tooltip_toggle(is_open.clone(), timer_slot.clone(), hide_delay, false, false);
     let on_key = {
         let open_sig = is_open.clone();
         let slot_sig = timer_slot.clone();
         move |e: strata_dom::Event| {
             if e.key == "Escape" {
-                if let Some(tid) = slot_sig.get().borrow_mut().take() {
-                    strata_dom::cancel_timeout(tid);
-                }
+                cancel_tooltip_timer(&slot_sig.get());
                 open_sig.set(false);
             }
         }
@@ -344,21 +352,14 @@ pub fn TooltipPortal(
     let custom = class.unwrap_or("");
     let currently_open = !is_disabled && is_open.get();
     let portal_view = if currently_open {
-        let bubble_class = format!(
-            "flex items-center px-2.5 py-1 rounded-md bg-neutral-900 border border-neutral-700 text-xs font-medium text-neutral-100 shadow-lg pointer-events-none whitespace-nowrap {custom}"
-        );
-        let bubble = if let Some(custom_node) = tooltip_content {
-            rsx! { <div class={bubble_class}>{custom_node}</div> }
-        } else {
-            let text = content.unwrap_or_default();
-            rsx! { <div class={bubble_class}>{text}</div> }
-        };
-        Some(strata_dom::create_tooltip_portal(
+        Some(build_tooltip_portal(
             trigger_id.clone(),
+            tooltip_id.clone(),
             anchor_placement,
             anchor_offset,
-            tooltip_id.clone(),
-            bubble,
+            content,
+            tooltip_content,
+            custom,
         ))
     } else {
         None

@@ -411,6 +411,123 @@ pub fn select_step_index(len: usize, current: usize, delta: isize) -> usize {
     (current as isize + delta).clamp(0, len as isize - 1) as usize
 }
 
+fn select_state_key(
+    id: Option<&'static str>,
+    label: Option<&'static str>,
+    options: &[SelectOption],
+) -> String {
+    match id {
+        Some(id) => format!("select:{id}"),
+        None => format!(
+            "select:{}:{}",
+            label.unwrap_or(""),
+            options
+                .iter()
+                .map(|o| o.value.as_str())
+                .collect::<Vec<_>>()
+                .join("|")
+        ),
+    }
+}
+
+fn make_select_keydown_handler(
+    open: Signal<bool>,
+    active: Signal<usize>,
+    pick: std::rc::Rc<dyn Fn(usize)>,
+    len: usize,
+    is_dis: bool,
+) -> impl Fn(strata_dom::Event) {
+    move |e: strata_dom::Event| {
+        if is_dis {
+            return;
+        }
+        let is_open_now = open.get();
+        match e.key.as_str() {
+            "ArrowDown" | "ArrowUp" => {
+                let delta = if e.key == "ArrowDown" { 1 } else { -1 };
+                if is_open_now {
+                    active.set(select_step_index(len, active.get(), delta));
+                } else {
+                    open.set(true);
+                }
+                e.prevent_default();
+            }
+            "Home" if is_open_now => {
+                active.set(0);
+                e.prevent_default();
+            }
+            "End" if is_open_now => {
+                active.set(len.saturating_sub(1));
+                e.prevent_default();
+            }
+            "Enter" | " " => {
+                if is_open_now {
+                    pick(active.get());
+                } else {
+                    open.set(true);
+                }
+                e.prevent_default();
+            }
+            "Escape" if is_open_now => {
+                open.set(false);
+                e.prevent_default();
+            }
+            _ => {}
+        }
+    }
+}
+
+fn build_select_menu(
+    trigger_id: String,
+    options: &[SelectOption],
+    selected_idx: Option<usize>,
+    active_idx: usize,
+    open: Signal<bool>,
+    pick: &std::rc::Rc<dyn Fn(usize)>,
+) -> View {
+    let items: Vec<_> = options
+        .iter()
+        .enumerate()
+        .map(|(i, opt)| {
+            let chosen = Some(i) == selected_idx;
+            let highlighted = i == active_idx;
+            let pick = std::rc::Rc::clone(pick);
+            let row_class = format!(
+                "px-3.5 py-2 text-sm whitespace-nowrap cursor-pointer {}",
+                if highlighted {
+                    "bg-neutral-800 text-white"
+                } else {
+                    "text-neutral-300"
+                }
+            );
+            rsx! {
+                <div
+                    role="option"
+                    aria-selected={if chosen { "true" } else { "false" }}
+                    class={row_class}
+                    onclick={move |_| pick(i)}
+                >
+                    {opt.label.clone()}
+                </div>
+            }
+        })
+        .collect();
+    create_dropdown_portal(
+        trigger_id,
+        AnchorPlacement::BottomStart,
+        4.0,
+        move |_| open.set(false),
+        rsx! {
+            <div
+                role="listbox"
+                class="w-full min-w-40 max-h-64 overflow-y-auto rounded-lg bg-neutral-900 border border-neutral-800 shadow-xl py-1"
+            >
+                {items}
+            </div>
+        },
+    )
+}
+
 /// Accessible dropdown select with built-in open/close, highlight and value state.
 ///
 /// State lives in persistent signals keyed by `id` (or by label and options when no `id` is
@@ -433,18 +550,7 @@ pub fn Select(
 ) -> View {
     let custom = class.unwrap_or("");
     let is_dis = disabled.unwrap_or(false);
-    let key = match id {
-        Some(id) => format!("select:{id}"),
-        None => format!(
-            "select:{}:{}",
-            label.unwrap_or(""),
-            options
-                .iter()
-                .map(|o| o.value.as_str())
-                .collect::<Vec<_>>()
-                .join("|")
-        ),
-    };
+    let key = select_state_key(id, label, &options);
     let trigger_id = format!("{key}-trigger");
 
     let open = use_persistent_signal(&format!("{key}:open"), || false);
@@ -462,11 +568,11 @@ pub fn Select(
         .unwrap_or_default();
 
     let option_values: Vec<String> = options.iter().map(|o| o.value.clone()).collect();
-    let pick = {
+    let pick: std::rc::Rc<dyn Fn(usize)> = {
         let value_sig = value_sig.clone();
         let open = open.clone();
         let on_change = on_change.clone();
-        move |idx: usize| {
+        std::rc::Rc::new(move |idx: usize| {
             if let Some(v) = option_values.get(idx) {
                 value_sig.set(v.clone());
                 open.set(false);
@@ -474,99 +580,28 @@ pub fn Select(
                     cb(v);
                 }
             }
-        }
+        })
     };
 
-    let on_keydown = {
-        let open = open.clone();
-        let active = active.clone();
-        let pick = pick.clone();
-        let len = options.len();
-        move |e: strata_dom::Event| {
-            if is_dis {
-                return;
-            }
-            let is_open_now = open.get();
-            match e.key.as_str() {
-                "ArrowDown" | "ArrowUp" => {
-                    let delta = if e.key == "ArrowDown" { 1 } else { -1 };
-                    if is_open_now {
-                        active.set(select_step_index(len, active.get(), delta));
-                    } else {
-                        open.set(true);
-                    }
-                    e.prevent_default();
-                }
-                "Home" if is_open_now => {
-                    active.set(0);
-                    e.prevent_default();
-                }
-                "End" if is_open_now => {
-                    active.set(len.saturating_sub(1));
-                    e.prevent_default();
-                }
-                "Enter" | " " => {
-                    if is_open_now {
-                        pick(active.get());
-                    } else {
-                        open.set(true);
-                    }
-                    e.prevent_default();
-                }
-                "Escape" if is_open_now => {
-                    open.set(false);
-                    e.prevent_default();
-                }
-                _ => {}
-            }
-        }
-    };
+    let on_keydown = make_select_keydown_handler(
+        open.clone(),
+        active.clone(),
+        std::rc::Rc::clone(&pick),
+        options.len(),
+        is_dis,
+    );
 
     let base = "w-full h-10 flex items-center justify-between bg-neutral-900 border border-neutral-800 rounded-lg px-3.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors cursor-pointer";
     let combined = format!("{base} {custom}");
 
     let menu = if is_open {
-        let items: Vec<_> = options
-            .iter()
-            .enumerate()
-            .map(|(i, opt)| {
-                let chosen = Some(i) == selected_idx;
-                let highlighted = i == active_idx;
-                let pick = pick.clone();
-                let row_class = format!(
-                    "px-3.5 py-2 text-sm whitespace-nowrap cursor-pointer {}",
-                    if highlighted {
-                        "bg-neutral-800 text-white"
-                    } else {
-                        "text-neutral-300"
-                    }
-                );
-                rsx! {
-                    <div
-                        role="option"
-                        aria-selected={if chosen { "true" } else { "false" }}
-                        class={row_class}
-                        onclick={move |_| pick(i)}
-                    >
-                        {opt.label.clone()}
-                    </div>
-                }
-            })
-            .collect();
-        let close = open.clone();
-        Some(create_dropdown_portal(
+        Some(build_select_menu(
             trigger_id.clone(),
-            AnchorPlacement::BottomStart,
-            4.0,
-            move |_| close.set(false),
-            rsx! {
-                <div
-                    role="listbox"
-                    class="w-full min-w-40 max-h-64 overflow-y-auto rounded-lg bg-neutral-900 border border-neutral-800 shadow-xl py-1"
-                >
-                    {items}
-                </div>
-            },
+            &options,
+            selected_idx,
+            active_idx,
+            open.clone(),
+            &pick,
         ))
     } else {
         None
